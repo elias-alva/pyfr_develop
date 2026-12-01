@@ -1,32 +1,52 @@
 import numpy as np
 import os
-from scipy.interpolate import RegularGridInterpolator
 
 
-def clcd13x6(alphas,NRe):
-    # --- Cargar grilla ---
+def bilinear_interp(x, y, x_grid, y_grid, values):
+    ix = np.searchsorted(x_grid, x) - 1
+    iy = np.searchsorted(y_grid, y) - 1
+
+    ix = np.clip(ix, 0, len(x_grid) - 2)
+    iy = np.clip(iy, 0, len(y_grid) - 2)
+
+    x1, x2 = x_grid[ix], x_grid[ix + 1]
+    y1, y2 = y_grid[iy], y_grid[iy + 1]
+
+    Q11 = values[ix, iy]
+    Q21 = values[ix + 1, iy]
+    Q12 = values[ix, iy + 1]
+    Q22 = values[ix + 1, iy + 1]
+
+    wx = (x - x1) / (x2 - x1)
+    wy = (y - y1) / (y2 - y1)
+
+    return (
+        (1 - wx) * (1 - wy) * Q11 +
+        wx * (1 - wy) * Q21 +
+        (1 - wx) * wy * Q12 +
+        wx * wy * Q22
+    )
+
+
+def clcd13x6(alphas, NRe):
     npz_file = os.path.join(os.path.dirname(__file__), 'polarCLCD.npz')
-    # npz_file = "polarCLCD.npz"
     meshfile = np.load(npz_file)
 
     Re = meshfile["Re"]
     alpha = meshfile["alpha"]
     data = meshfile["data"]
+
     CL_grid = data[0, :, :]
     CD_grid = data[1, :, :]
 
-    interp_CL = RegularGridInterpolator((Re, alpha), CL_grid, bounds_error=False, fill_value=None)
-    interp_CD = RegularGridInterpolator((Re, alpha), CD_grid, bounds_error=False, fill_value=None)
-    alphas = np.atleast_1d(alphas)
-    NRe = np.atleast_1d(NRe)
+    CL_interp = np.array([
+        bilinear_interp(r, a, Re, alpha, CL_grid)
+        for r, a in zip(NRe, alphas)
+    ])
 
-    points = np.array([[r, a] for r, a in zip(NRe, alphas)])
-
-    CL_interp = interp_CL(points)
-    CD_interp = interp_CD(points)
-
-    # --- Reshape para ver como matriz (Re x alpha) ---
-    # CL_interp = CL_interp.reshape(len(NRe), len(alphas))
-    # CD_interp = CD_interp.reshape(len(NRe), len(alphas))
+    CD_interp = np.array([
+        bilinear_interp(r, a, Re, alpha, CD_grid)
+        for r, a in zip(NRe, alphas)
+    ])
 
     return CL_interp, CD_interp
