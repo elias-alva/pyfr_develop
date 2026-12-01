@@ -137,8 +137,23 @@ class NodalMeshAssembler:
         # Face nodes
         fpts = self._nodepts[foeles[:, pfnmap]].swapaxes(0, 1)
 
+        # add for debugging pyrimids
+        np.save('fpts.npy', fpts)
+
         # Check if parallelogram or not
         if np.any(np.abs(fpts[0] - fpts[1] - fpts[2] + fpts[3]) > 1e-10):
+            idx = np.where(np.abs(fpts[0] - fpts[1] - fpts[2] + fpts[3]) > 1e-10)[0]
+            print(fpts[:,idx], fpts[:,idx].shape)
+
+            aa = fpts[:, idx]
+            for k in aa.swapaxes(0,1):
+                #print(k*1e10)
+                for x in k:
+                    formatted = [f"{y:.10f}" for y in x]
+                    print(formatted)
+                    print('\n')
+                print('----------------')
+                #print([f"{x[-1]:.10e}" for x in fpts[:,k]])
             raise ValueError('Pyramids with non-parallelogram bases are '
                              'currently unsupported')
 
